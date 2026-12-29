@@ -36,7 +36,23 @@ def prepare_training_test_set(ratio=0.85) :
     x_test = x_test[:n_batches_test * T].reshape(n_batches_test, T)
     y_test = y_test[:n_batches_test * T].reshape(n_batches_test, T)
 
-    return [(x_train[i:i+B], y_train[i:i+B]) for i in range(0, n_batches_train, B)],[(x_test[i:i+B], y_test[i:i+B]) for i in range(0, n_batches_test, B)]
+    return x_train, y_train, x_test, y_test
 
-    
+
+# the function that loads the dataset from the disk
+def load_dataset(B=32, path="./data/processed/dataset.npz"):
+    with np.load(path) as d:
+        def batches(x, y):
+            return [(x[i:i+B], y[i:i+B]) for i in range(0, len(x), B)]
+
+        train = batches(d["x_train"], d["y_train"])
+        test = batches(d["x_test"], d["y_test"])
+
+    return train, test
+
+
+if __name__ == "__main__":
+    x_train, y_train, x_test, y_test = prepare_training_test_set()
+
+    np.savez("./data/processed/dataset.npz",x_train=x_train, y_train=y_train,x_test=x_test, y_test=y_test)
 
