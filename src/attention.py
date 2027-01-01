@@ -1,16 +1,14 @@
 import numpy as np 
-from embeddings import D, V
-from dataset import B, T
+from src.embeddings import D, V
+from src.dataset import B, T
+from src.utils import softmax
 
 H = 128
 N_HEADS = 4 
 
 # what is bellow is the code for single head self attention 
 
-def softmax(X) : 
-    X = X - X.max(axis=-1,keepdims = True)
-    e = np.exp(X)
-    return e / e.sum(axis=-1,keepdims = True)
+
 
 def init_weights_attention_single(dim=D,h=H) : 
     W_q = np.random.randn(dim,h) * 0.02 
@@ -73,6 +71,39 @@ def attention_forward(X,W_q,W_k,W_v,W_o, n_heads = N_HEADS) :
     out = concat @ W_o # (B,T,H) * (D,H) -> (B,T,H)
 
     cache = (X, Q, K, V, weights, concat) 
-    
+
     return out, cache 
 
+def attention_backward(dout, cache, W_q, W_k, W_v, W_o):
+    X, Q, K, V, weights, concat = cache
+    D = X.shape[-1]
+    n_heads, d = Q.shape[1], Q.shape[-1]
+
+    def flat(M):
+        return M.reshape(-1, D)
+
+    # output projection
+    dW_o = flat(concat).T @ flat(dout)
+    dO = _split_heads(dout @ W_o.T, n_heads)          # shape (B, h, T, d)
+
+    # weights @ V
+    dweights = dO @ V.swapaxes(-2, -1)                # shape (B, h, T, T)
+    dV = weights.swapaxes(-2, -1) @ dO                # shape (B, h, T, d)
+
+    # softmax
+    dS = weights * (dweights - (weights * dweights).sum(axis=-1, keepdims=True))
+
+    # scores = Q @ K^T / sqrt(d)
+    dQ = dS @ K / np.sqrt(d)
+    dK = dS.swapaxes(-2, -1) @ Q / np.sqrt(d)
+
+    dQ, dK, dV = _merge_heads(dQ), _merge_heads(dK), _merge_heads(dV)
+
+    # input projections
+    dW_q = flat(X).T @ flat(dQ)
+    dW_k = flat(X).T @ flat(dK)
+    dW_v = flat(X).T @ flat(dV)
+
+    dX = dQ @ W_q.T + dK @ W_k.T + dV @ W_v.T         # (B, T, D)
+
+    return dX, dW_q, dW_k, dW_v, dW_o

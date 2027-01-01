@@ -1,5 +1,5 @@
 import numpy as np 
-from tokenizer import encode
+from src.tokenizer import encode
 import json
 
 # context and batch size 

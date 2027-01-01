@@ -74,13 +74,14 @@ def encode(text,vocab) :
 
     return np.array(vector,dtype=np.int64).reshape(1,-1)
 
-def decode(vector,vocab_reversed) : 
-    vector = vector.flatten()
-    text = "" 
-    add_no_space = ["?",".","!","\n"]
-    for id in vector : 
-        delim = "" if (vocab_reversed[id] in add_no_space or text=="") else " "
-        text = text + delim + vocab_reversed[id]
+def decode(vector, vocab_reversed):
+    text = ""
+    add_no_space = ["?", ".", "!", "\n"]
+
+    for id in np.ravel(vector):
+        token = vocab_reversed[int(id)]
+        no_space = text == "" or text.endswith("\n") or token in add_no_space
+        text += token if no_space else " " + token
 
     return text
     
